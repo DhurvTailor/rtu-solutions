@@ -175,12 +175,11 @@ import ProfileDropdown from "./ProfileDropdown";
 const navLinks = [
   { href: "/", label: "Home" },
   { href: "/rtu-solutions", label: "PDF" },
-  { href: "/report-maker", label: "Report Maker" },
   { href: "/cgpa", label: "Tools" },
   { href: "/blog", label: "Blog" },
   { href: "/about", label: "About" },
   { href: "/contact", label: "Contact" },
-];
+]
 
 export default function Navbar() {
   const { data: session, status } = useSession();

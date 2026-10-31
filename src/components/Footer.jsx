@@ -141,17 +141,16 @@ export default function Footer() {
                 </Link>
               </li>
 
-              <li>
-                <Link href="/pyq" className="hover:text-orange-400 transition">
-                  Previous Year Papers
-                </Link>
-              </li>
-
-              <li>
-                <Link href="/videos" className="hover:text-orange-400 transition">
-                  Video Lectures
-                </Link>
-              </li>
+         <li>
+  <Link
+    href="https://www.youtube.com/@RTU-Solutions"
+    target="_blank"
+    rel="noopener noreferrer"
+    className="transition hover:text-orange-400"
+  >
+    Video Lectures
+  </Link>
+</li>
 
               <li>
   <Link href="/pricing" className="hover:text-orange-400 transition">

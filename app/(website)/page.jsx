@@ -13,8 +13,8 @@ export default function Home() {
   return (
     <main>
       <Hero />
-<Trust />
           <Notes />
+<Trust />
 
       <Youtubevideo />      
         <Testimonials />
