@@ -1,182 +1,78 @@
-
-
-
-// import { NextRequest, NextResponse } from "next/server";
-// import { getServerSession } from "next-auth";
-// import { authOptions } from "@/lib/authOptions";
-// import { getSolutionById } from "@/services/solutionService";
-// import { hasUserPurchased } from "@/services/purchaseService";
-// import { getSecureDownloadURL } from "@/lib/azureBlob";
-// import { logDownload } from "@/services/downloadHistoryService";
-// import db from "@/lib/db";
-
-// const FREE_TRIAL_LIMIT = 2;
-
-// export async function GET(req: NextRequest) {
-//   try {
-//     const { searchParams } = new URL(req.url);
-//     const id = searchParams.get("id");
-//     if (!id) {
-//       return NextResponse.json({ error: "Solution ID chahiye" }, { status: 400 });
-//     }
-
-//     const solution = await getSolutionById(id);
-//     if (!solution) {
-//       return NextResponse.json({ error: "Solution nahi mila" }, { status: 404 });
-//     }
-//     if (!solution.pdf_url) {
-//       return NextResponse.json(
-//         { error: "Is solution ke saath koi PDF attach nahi hai" },
-//         { status: 404 }
-//       );
-//     }
-
-//     const session = await getServerSession(authOptions);
-//     if (!session) {
-//       return NextResponse.redirect(new URL("/login", req.url));
-//     }
-//     const userId = (session.user as any).id;
-
-//     // Premium hai to check karo
-//     if (solution.is_premium) {
-//       // 1. Pehle check karo — kya purchase kiya hai?
-//       const purchased = await hasUserPurchased(userId, solution.id);
-
-//       if (!purchased) {
-//         // 2. Purchase nahi kiya — trial check karo
-//         const [[{ trialCount }]]: any = await db.query(
-//           "SELECT COUNT(*) AS trialCount FROM download_history WHERE user_id = ? AND was_trial = 1",
-//           [userId]
-//         );
-
-//         const trialsUsed = Number(trialCount);
-
-//         if (trialsUsed >= FREE_TRIAL_LIMIT) {
-//           // Trial bhi khatam — block karo
-//           return NextResponse.json(
-//             { error: "Pehle payment complete karo, tabhi download hoga" },
-//             { status: 403 }
-//           );
-//         }
-
-//         // Trial available hai — record karo aur download karne do
-//         await db.query(
-//           `INSERT IGNORE INTO download_history (user_id, solution_id, was_trial)
-//            VALUES (?, ?, 1)`,
-//           [userId, id]
-//         );
-
-//         const downloadFileName = `${solution.title || "solution"}.pdf`;
-//         const sasUrl = await getSecureDownloadURL(solution.pdf_url, downloadFileName);
-//         return NextResponse.redirect(sasUrl);
-//       }
-//     }
-
-//     // Free solution ya purchased premium — seedha download
-//     const downloadFileName = `${solution.title || "solution"}.pdf`;
-//     const sasUrl = await getSecureDownloadURL(solution.pdf_url, downloadFileName);
-//     await logDownload(userId, solution.id, false);
-
-//     return NextResponse.redirect(sasUrl);
-//   } catch (error) {
-//     console.error("Download error:", error);
-//     return NextResponse.json(
-//       { error: "Download link generate nahi ho paaya", details: String(error) },
-//       { status: 500 }
-//     );
-//   }
-// }
-
-
+import { Readable } from "node:stream";
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
-import { getSolutionById } from "@/services/solutionService";
+import { openBlobDownload } from "@/lib/azureBlob";
+import { isFreePdfTrialEnabled, redeemTrialDownload } from "@/lib/trialService";
+import { getSolutionById, isSolutionPdfBlob } from "@/services/solutionService";
 import { hasUserPurchased } from "@/services/purchaseService";
-import { getSecureDownloadURL } from "@/lib/azureBlob";
 import { logDownload } from "@/services/downloadHistoryService";
-import { getCached, setCache } from "@/lib/cache";
-import db from "@/lib/db";
 
-const FREE_TRIAL_LIMIT = 2;
+const privateHeaders = { "Cache-Control": "private, no-store" };
+
+export function HEAD() {
+  return new Response(null, {
+    status: 405,
+    headers: { ...privateHeaders, Allow: "GET" },
+  });
+}
 
 export async function GET(req: NextRequest) {
+  const id = Number(req.nextUrl.searchParams.get("id"));
+  if (!Number.isSafeInteger(id) || id < 1) {
+    return NextResponse.json({ error: "Invalid solution ID" }, { status: 400, headers: privateHeaders });
+  }
+
+  let stream: Readable | undefined;
   try {
-    const { searchParams } = new URL(req.url);
-    const id = searchParams.get("id");
-    if (!id) {
-      return NextResponse.json({ error: "Solution ID chahiye" }, { status: 400 });
-    }
-
-    // Solution metadata — 5 min cache (pdf_url, title, is_premium kabhi nahi badlta)
-    let solution = getCached(`solution:${id}`);
-    if (!solution) {
-      solution = await getSolutionById(id);
-      if (solution) setCache(`solution:${id}`, solution, 300);
-    }
-
-    if (!solution) {
-      return NextResponse.json({ error: "Solution nahi mila" }, { status: 404 });
-    }
-    if (!solution.pdf_url) {
-      return NextResponse.json(
-        { error: "Is solution ke saath koi PDF attach nahi hai" },
-        { status: 404 }
-      );
-    }
-
     const session = await getServerSession(authOptions);
-    if (!session) {
-      return NextResponse.redirect(new URL("/login", req.url));
+    const userId = Number(session?.user?.id);
+    if (!Number.isSafeInteger(userId) || userId < 1) {
+      return NextResponse.redirect(new URL("/login", req.url), { headers: privateHeaders });
     }
-    const userId = (session.user as any).id;
 
-    // Premium hai to check karo
-    if (solution.is_premium) {
-      // 1. Pehle check karo — kya purchase kiya hai?
-      const purchased = await hasUserPurchased(userId, solution.id);
+    const solution = await getSolutionById(id);
+    if (!solution?.pdf_url) {
+      return NextResponse.json({ error: "PDF not found" }, { status: 404, headers: privateHeaders });
+    }
 
-      if (!purchased) {
-        // 2. Purchase nahi kiya — trial check karo (real-time, no cache)
-        const [[{ trialCount }]]: any = await db.query(
-          "SELECT COUNT(*) AS trialCount FROM download_history WHERE user_id = ? AND was_trial = 1",
-          [userId]
-        );
+    if (!solution.is_premium && await isSolutionPdfBlob(solution.pdf_url, true)) {
+      return NextResponse.json({ error: "This listing cannot deliver a premium PDF" }, { status: 403, headers: privateHeaders });
+    }
 
-        const trialsUsed = Number(trialCount);
+    const needsPayment = Boolean(solution.is_premium) && !(await hasUserPurchased(userId, id));
+    if (needsPayment && !isFreePdfTrialEnabled()) {
+      return NextResponse.json({ error: "Payment required" }, { status: 403, headers: privateHeaders });
+    }
 
-        if (trialsUsed >= FREE_TRIAL_LIMIT) {
-          // Trial bhi khatam — block karo
-          return NextResponse.json(
-            { error: "Pehle payment complete karo, tabhi download hoga" },
-            { status: 403 }
-          );
-        }
+    const download = await openBlobDownload(solution.pdf_url, req.signal);
+    if (!download) {
+      return NextResponse.json({ error: "PDF not found" }, { status: 404, headers: privateHeaders });
+    }
 
-        // Trial available hai — record karo aur download karne do
-        await db.query(
-          `INSERT IGNORE INTO download_history (user_id, solution_id, was_trial)
-           VALUES (?, ?, 1)`,
-          [userId, id]
-        );
-
-        const downloadFileName = `${solution.title || "solution"}.pdf`;
-        const sasUrl = await getSecureDownloadURL(solution.pdf_url, downloadFileName);
-        return NextResponse.redirect(sasUrl);
+    stream = download.stream;
+    if (needsPayment) {
+      if (!(await redeemTrialDownload(userId, id))) {
+        stream.destroy();
+        return NextResponse.json({ error: "Payment required" }, { status: 403, headers: privateHeaders });
       }
+    } else {
+      await logDownload(userId, id, false);
     }
 
-    // Free solution ya purchased premium — seedha download
-    const downloadFileName = `${solution.title || "solution"}.pdf`;
-    const sasUrl = await getSecureDownloadURL(solution.pdf_url, downloadFileName);
-    await logDownload(userId, solution.id, false);
+    const filename = (solution.title || "solution").replace(/[^a-zA-Z0-9.\-_ ]/g, "_").trim() || "solution";
+    const headers = new Headers({
+      ...privateHeaders,
+      "Content-Type": "application/pdf",
+      "Content-Disposition": 'attachment; filename="' + filename + '.pdf"',
+      "X-Content-Type-Options": "nosniff",
+    });
+    if (download.length !== undefined) headers.set("Content-Length", String(download.length));
 
-    return NextResponse.redirect(sasUrl);
+    return new Response(Readable.toWeb(stream) as ReadableStream<Uint8Array>, { headers });
   } catch (error) {
-    console.error("Download error:", error);
-    return NextResponse.json(
-      { error: "Download link generate nahi ho paaya", details: String(error) },
-      { status: 500 }
-    );
+    stream?.destroy();
+    console.error("PDF download failed", error);
+    return NextResponse.json({ error: "Download unavailable" }, { status: 500, headers: privateHeaders });
   }
 }

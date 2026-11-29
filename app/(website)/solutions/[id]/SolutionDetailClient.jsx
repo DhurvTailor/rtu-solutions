@@ -729,7 +729,7 @@ export default function SolutionDetailClient({ solution }) {
                     PDF ke sirf{" "}
 
                     <span className="font-semibold">
-                      2 sample pages
+                      up to 2 sample pages
                     </span>{" "}
 
                     preview ke liye dikhaye gaye hain.

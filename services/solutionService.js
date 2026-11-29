@@ -4,6 +4,21 @@
 
 import db from "../lib/db.js";
 
+export function toPublicSolution(solution) {
+  if (!solution) return solution;
+  const data = { ...solution };
+  delete data.pdf_url;
+  return data;
+}
+
+export async function isSolutionPdfBlob(blobName, premiumOnly = false) {
+  const sql = premiumOnly
+    ? "SELECT 1 FROM solutions WHERE pdf_url = ? AND is_premium <> 0 LIMIT 1"
+    : "SELECT 1 FROM solutions WHERE pdf_url = ? LIMIT 1";
+  const [rows] = await db.execute(sql, [blobName]);
+  return rows.length > 0;
+}
+
 export async function getSolutions() {
   const [rows] = await db.query(`
     SELECT

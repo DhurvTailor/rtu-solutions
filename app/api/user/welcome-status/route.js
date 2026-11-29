@@ -1,41 +1,36 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import db from "@/lib/db";
+import { FREE_TRIAL_LIMIT, isFreePdfTrialEnabled } from "@/lib/trialService";
 
-// Ye check karta hai ki user genuinely naya hai ya nahi:
-// - Koi paid purchase nahi
-// - Koi download history nahi
-// Dono zero hone par hi "isNew: true" return hoga
 export async function GET() {
+  const headers = { "Cache-Control": "private, no-store" };
+  if (!isFreePdfTrialEnabled()) {
+    return Response.json({ enabled: false, isNew: false }, { headers });
+  }
+
   try {
     const session = await getServerSession(authOptions);
-    if (!session) {
-      return Response.json({ isNew: false }, { status: 401 });
+    if (!session?.user?.id) {
+      return Response.json({ isNew: false }, { status: 401, headers });
     }
 
     const userId = session.user.id;
-
-    // Purchases check
     const [[{ purchaseCount }]] = await db.query(
       "SELECT COUNT(*) AS purchaseCount FROM purchases WHERE user_id = ? AND payment_status = 'paid'",
       [userId]
     );
-
-    // Download history check
     const [[{ downloadCount }]] = await db.query(
       "SELECT COUNT(*) AS downloadCount FROM download_history WHERE user_id = ?",
       [userId]
     );
-
-    const isNew = purchaseCount === 0 && downloadCount === 0;
-
     return Response.json({
-      isNew,
-      freeLimit: 2,
-      userId,
-    });
+      enabled: true,
+      isNew: Number(purchaseCount) === 0 && Number(downloadCount) === 0,
+      freeLimit: FREE_TRIAL_LIMIT,
+    }, { headers });
   } catch (error) {
-    console.error("welcome-status error:", error);
-    return Response.json({ isNew: false }, { status: 500 });
+    console.error("Welcome status failed", error);
+    return Response.json({ isNew: false }, { status: 500, headers });
   }
 }

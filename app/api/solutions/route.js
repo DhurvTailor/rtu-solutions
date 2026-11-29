@@ -11,8 +11,10 @@ import {
   getSolutionsBySubject,
   getSolutionById,
   searchSolutions,
+  toPublicSolution,
 } from "../../../services/solutionService";
 import { deleteBlob } from "../../../lib/azureBlob";
+import { hasAdminAccess } from "@/lib/adminAccess";
 
 // GET — handles: ?id=, ?subject_id=, ?q= (search), or all solutions
 export async function GET(request) {
@@ -21,6 +23,11 @@ export async function GET(request) {
     const id        = searchParams.get("id");
     const subjectId = searchParams.get("subject_id");
     const query     = searchParams.get("q");
+
+    const adminView = searchParams.get("admin") === "1";
+    if (adminView && !(await hasAdminAccess())) {
+      return Response.json({ message: "Forbidden" }, { status: 403 });
+    }
 
     let data;
 
@@ -38,7 +45,10 @@ export async function GET(request) {
       data = await getSolutions();
     }
 
-    return Response.json(data);
+    if (adminView) {
+      return Response.json(data, { headers: { "Cache-Control": "private, no-store" } });
+    }
+    return Response.json(Array.isArray(data) ? data.map(toPublicSolution) : toPublicSolution(data));
   } catch (error) {
     return Response.json({ message: error.message }, { status: 500 });
   }
@@ -47,6 +57,9 @@ export async function GET(request) {
 // POST
 export async function POST(request) {
   try {
+    if (!(await hasAdminAccess())) {
+      return Response.json({ message: "Forbidden" }, { status: 403 });
+    }
     const body = await request.json();
     await addSolution(
       body.subject_id,
@@ -66,6 +79,9 @@ export async function POST(request) {
 // PUT
 export async function PUT(request) {
   try {
+    if (!(await hasAdminAccess())) {
+      return Response.json({ message: "Forbidden" }, { status: 403 });
+    }
     const body = await request.json();
     await updateSolution(
       body.id,
@@ -89,6 +105,9 @@ export async function PUT(request) {
 // DELETE
 export async function DELETE(request) {
   try {
+    if (!(await hasAdminAccess())) {
+      return Response.json({ message: "Forbidden" }, { status: 403 });
+    }
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
 

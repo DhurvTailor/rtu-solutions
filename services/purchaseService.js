@@ -1,24 +1,25 @@
 import db from "../lib/db";
 
-// Payment shuru hote hi ek "pending" row daal do (ya agar pehle se hai
-// to use update kar do — UNIQUE KEY (user_id, solution_id) isliye hi
-// hai taaki ek user-solution combo ka ek hi row rahe, dobara try karne
-// par naya row na bane).
 export async function createPendingPurchase(userId, solutionId, amountRupees, razorpayOrderId) {
   const [result] = await db.query(
     `
     INSERT INTO purchases (user_id, solution_id, amount_paid, payment_status, razorpay_order_id)
     VALUES (?, ?, ?, 'pending', ?)
     ON DUPLICATE KEY UPDATE
-      amount_paid = VALUES(amount_paid),
-      payment_status = 'pending',
-      razorpay_order_id = VALUES(razorpay_order_id),
-      payment_id = NULL,
-      razorpay_signature = NULL
+      amount_paid = IF(payment_status = 'paid' OR razorpay_order_id IS NOT NULL, amount_paid, VALUES(amount_paid)),
+      razorpay_order_id = IF(payment_status = 'paid', razorpay_order_id, COALESCE(razorpay_order_id, VALUES(razorpay_order_id)))
     `,
     [userId, solutionId, amountRupees, razorpayOrderId]
   );
   return result;
+}
+
+export async function getPurchaseForSolution(userId, solutionId) {
+  const [rows] = await db.execute(
+    "SELECT * FROM purchases WHERE user_id = ? AND solution_id = ? LIMIT 1",
+    [userId, solutionId]
+  );
+  return rows[0];
 }
 
 export async function getPurchaseByRazorpayOrderId(razorpayOrderId) {
@@ -29,14 +30,14 @@ export async function getPurchaseByRazorpayOrderId(razorpayOrderId) {
   return rows[0];
 }
 
-export async function markPurchasePaid(razorpayOrderId, paymentId, signature) {
+export async function markPurchasePaid(purchaseId, razorpayOrderId, paymentId, signature) {
   const [result] = await db.query(
     `
     UPDATE purchases
     SET payment_status = 'paid', payment_id = ?, razorpay_signature = ?
-    WHERE razorpay_order_id = ?
+    WHERE id = ? AND razorpay_order_id = ? AND payment_status <> 'paid'
     `,
-    [paymentId, signature, razorpayOrderId]
+    [paymentId, signature, purchaseId, razorpayOrderId]
   );
   return result;
 }

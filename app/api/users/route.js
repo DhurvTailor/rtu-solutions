@@ -4,13 +4,17 @@ import {
   updateUserRole,
   deleteUser,
 } from "@/services/userService";
+import { hasAdminAccess } from "@/lib/adminAccess";
 
 // GET
 export async function GET() {
   try {
+    if (!(await hasAdminAccess())) {
+      return Response.json({ message: "Forbidden" }, { status: 403 });
+    }
     const users = await getUsers();
 
-    return Response.json(users);
+    return Response.json(users, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.log(error);
 
@@ -24,6 +28,9 @@ export async function GET() {
 // POST
 export async function POST(request) {
   try {
+    if (!(await hasAdminAccess())) {
+      return Response.json({ message: "Forbidden" }, { status: 403 });
+    }
     const body = await request.json();
 
     await addUser(
@@ -51,6 +58,9 @@ export async function POST(request) {
 // PUT
 export async function PUT(request) {
   try {
+    if (!(await hasAdminAccess())) {
+      return Response.json({ message: "Forbidden" }, { status: 403 });
+    }
     const body = await request.json();
 
     await updateUserRole(
@@ -75,6 +85,9 @@ export async function PUT(request) {
 // DELETE
 export async function DELETE(request) {
   try {
+    if (!(await hasAdminAccess())) {
+      return Response.json({ message: "Forbidden" }, { status: 403 });
+    }
     const { searchParams } =
       new URL(request.url);
 

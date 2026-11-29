@@ -122,7 +122,7 @@ export default function SolutionForm() {
   const fetchSolutions = async () => {
     setListLoading(true);
     try {
-      const res = await fetch("/api/solutions");
+      const res = await fetch("/api/solutions?admin=1");
       const data = await res.json();
       setSolutions(Array.isArray(data) ? data : (data.data || []));
     } catch (e) { console.error(e); }

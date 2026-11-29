@@ -1,30 +1,21 @@
-import { NextRequest, NextResponse } from "next/server";
-import { downloadBlobBuffer } from "../../../../lib/azureBlob";
+import { NextRequest } from "next/server";
+import { hasAdminAccess } from "@/lib/adminAccess";
+import { serveImageBlob } from "@/lib/publicImage";
+import { hasBlogCover } from "@/services/blogService";
 
-// Public route — koi auth nahi, kyunki cover images publicly visible honi chahiye (SEO ke liye bhi)
 export async function GET(req: NextRequest) {
   try {
-    const { searchParams } = new URL(req.url);
-    const blobName = searchParams.get("blob");
+    const blobName = req.nextUrl.searchParams.get("blob");
+    if (!blobName) return new Response(null, { status: 400 });
 
-    if (!blobName) {
-      return NextResponse.json({ error: "blob param chahiye" }, { status: 400 });
+    const isPublishedCover = await hasBlogCover(blobName, true);
+    if (!isPublishedCover && (!(await hasAdminAccess()) || !(await hasBlogCover(blobName, false)))) {
+      return new Response(null, { status: 404 });
     }
 
-    const result = await downloadBlobBuffer(blobName);
-    if (!result) {
-      return NextResponse.json({ error: "Image not found" }, { status: 404 });
-    }
-
-    return new NextResponse(new Uint8Array(result.buffer), {
-      status: 200,
-      headers: {
-        "Content-Type": result.contentType,
-        "Cache-Control": "public, max-age=86400, s-maxage=604800", // 1 din browser, 7 din CDN
-      },
-    });
+    return await serveImageBlob(blobName, isPublishedCover);
   } catch (error) {
-    console.error("blog thumbnail error:", error);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    console.error("Blog thumbnail failed", error);
+    return new Response(null, { status: 500 });
   }
 }

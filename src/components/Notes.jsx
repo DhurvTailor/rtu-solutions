@@ -216,7 +216,7 @@ export default function Notes() {
   useEffect(() => {
     fetch("/api/user/trial-status")
       .then((r) => r.json())
-      .then((data) => setTrialsLeft(data.trialsLeft || 0))
+      .then((data) => setTrialsLeft(data.enabled ? data.trialsLeft : 0))
       .catch(() => {});
   }, []);
 
