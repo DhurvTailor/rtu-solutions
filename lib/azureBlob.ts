@@ -2,6 +2,7 @@
 
 
 
+import type { Readable } from "node:stream";
 import { BlobServiceClient, BlobSASPermissions } from "@azure/storage-blob";
 
 const connectionString = process.env.AZURE_STORAGE_CONNECTION_STRING;
@@ -76,33 +77,6 @@ export const uploadPDFToAzure = async (
   return uniqueName;
 };
 
-// Secure download URL banao — 15 min valid.
-// contentDisposition: "attachment" set kiya hai taaki browser file ko
-// naye tab mein khole nahi, seedha disk par save karne ka prompt de
-// (asli "download" wala behaviour).
-export const getSecureDownloadURL = async (
-  blobName: string,
-  downloadFileName?: string
-): Promise<string> => {
-  const containerClient = getContainerClient();
-  const blockBlobClient = containerClient.getBlockBlobClient(blobName);
-
-  const safeName = (downloadFileName || blobName)
-    .replace(/[^a-zA-Z0-9.\-_ ]/g, "_")
-    .trim();
-
-  const sasUrl = await blockBlobClient.generateSasUrl({
-    permissions: BlobSASPermissions.parse("r"), // read only
-    expiresOn: new Date(new Date().valueOf() + 15 * 60 * 1000), // 15 min
-    contentDisposition: `attachment; filename="${safeName}"`,
-  });
-  return sasUrl;
-};
-
-// ── NEW: Azure se blob permanently delete karo ──
-// deleteIfExists() use kiya hai taaki agar blob pehle se gayab ho
-// (ya naam mismatch ho) to ye error throw na kare, bas silently
-// false return kare — admin ka delete flow kabhi crash nahi hoga.
 export const deleteBlob = async (blobName: string): Promise<boolean> => {
   const containerClient = getContainerClient();
   const blockBlobClient = containerClient.getBlockBlobClient(blobName);
@@ -112,78 +86,36 @@ export const deleteBlob = async (blobName: string): Promise<boolean> => {
 
 
 
-import { PDFDocument } from "pdf-lib";
-
-async function generatePreviewBlob(originalPdfBytes: Buffer, blobName: string) {
-  const srcDoc = await PDFDocument.load(originalPdfBytes);
-  const previewDoc = await PDFDocument.create();
-  const pageCount = Math.min(2, srcDoc.getPageCount());
-  const pages = await previewDoc.copyPages(srcDoc, [...Array(pageCount).keys()]);
-  pages.forEach((p) => previewDoc.addPage(p));
-  const previewBytes = await previewDoc.save();
-
-  const previewBlobName = `preview-${blobName}`;
-  // yahan azureBlob.ts ka uploadPDFToAzure() reuse karke previewBlobName se upload karo
-  return previewBlobName;
+export async function openBlobDownload(blobName: string, abortSignal?: AbortSignal) {
+  const blob = getContainerClient().getBlockBlobClient(blobName);
+  try {
+    const response = await blob.download(0, undefined, { abortSignal });
+    if (!response.readableStreamBody) return null;
+    return {
+      stream: response.readableStreamBody as Readable,
+      length: response.contentLength,
+      contentType: response.contentType,
+    };
+  } catch (error) {
+    if (error && typeof error === "object" && "statusCode" in error && error.statusCode === 404) return null;
+    throw error;
+  }
 }
 
-
-
-
-export const getPreviewURL = async (blobName: string): Promise<string> => {
-  const containerClient = getContainerClient();
-  const blockBlobClient = containerClient.getBlockBlobClient(blobName);
-  const sasUrl = await blockBlobClient.generateSasUrl({
-    permissions: BlobSASPermissions.parse("r"),
-    expiresOn: new Date(new Date().valueOf() + 60 * 60 * 1000), // 1 hour
-    contentDisposition: "inline",
-  });
-  return sasUrl;
-};
-
-
-
-
-// Thumbnail ke liye read-only SAS URL (1 hour valid, inline display)
-export const getThumbnailURL = async (blobName: string): Promise<string> => {
-  const containerClient = getContainerClient();
-  const blockBlobClient = containerClient.getBlockBlobClient(blobName);
-  const sasUrl = await blockBlobClient.generateSasUrl({
-    permissions: BlobSASPermissions.parse("r"),
-    expiresOn: new Date(new Date().valueOf() + 60 * 60 * 1000), // 1 hour
-    contentDisposition: "inline",
-  });
-  return sasUrl;
-};
-
-
-
-
-
-
-
-
-// ── NEW: Blob ko buffer mein download karo (proxy streaming ke liye) ──
 export const downloadBlobBuffer = async (
   blobName: string
 ): Promise<{ buffer: Buffer; contentType: string } | null> => {
-  const containerClient = getContainerClient();
-  const blockBlobClient = containerClient.getBlockBlobClient(blobName);
-  const exists = await blockBlobClient.exists();
-  if (!exists) return null;
+  const download = await openBlobDownload(blobName);
+  if (!download) return null;
 
-  const downloadResponse = await blockBlobClient.download();
   const chunks: Buffer[] = [];
-  const stream = downloadResponse.readableStreamBody;
-  if (!stream) return null;
-
-  for await (const chunk of stream) {
+  for await (const chunk of download.stream) {
     chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
   }
 
   return {
     buffer: Buffer.concat(chunks),
-    contentType: downloadResponse.contentType || "image/webp",
+    contentType: download.contentType || "application/octet-stream",
   };
 };
 

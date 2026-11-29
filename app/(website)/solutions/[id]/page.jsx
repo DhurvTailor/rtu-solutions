@@ -1,3 +1,5 @@
+import { cache } from "react";
+import { getSolutionById, toPublicSolution } from "@/services/solutionService";
 import SolutionDetailClient from "./SolutionDetailClient";
 
 function slugify(text) {
@@ -13,20 +15,14 @@ function slugify(text) {
     .replace(/^-|-$/g, "");
 }
 
-async function getSolution(id) {
+const getSolution = cache(async (id) => {
   try {
-    const res = await fetch(
-      `https://www.rtu-solutions.me/api/solutions?id=${id}`,
-      { cache: "no-store" }
-    );
-    if (!res.ok) return null;
-    const data = await res.json();
-    if (!data || !data.id) return null;
-    return data;
-  } catch {
+    return toPublicSolution(await getSolutionById(id));
+  } catch (error) {
+    console.error("Solution lookup failed", error);
     return null;
   }
-}
+});
 
 export async function generateMetadata({ params }) {
   const { id: idParam } = await params;

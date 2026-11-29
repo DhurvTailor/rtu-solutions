@@ -30,6 +30,14 @@ async function generateUniqueSlug(title, excludeId = null) {
   return slug;
 }
 
+export async function hasBlogCover(blobName, onlyPublished) {
+  const sql = onlyPublished
+    ? "SELECT 1 FROM blogs WHERE BINARY cover_blob_name = ? AND is_published = 1 LIMIT 1"
+    : "SELECT 1 FROM blogs WHERE BINARY cover_blob_name = ? LIMIT 1";
+  const [rows] = await db.execute(sql, [blobName]);
+  return rows.length > 0;
+}
+
 export async function getAllBlogs(onlyPublished = false) {
   const query = onlyPublished
     ? `SELECT * FROM blogs WHERE is_published = 1 ORDER BY published_at DESC`

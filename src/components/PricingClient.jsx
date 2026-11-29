@@ -34,7 +34,7 @@ const STEPS = [
     num: "01",
     icon: FiEye,
     title: "Browse & Preview",
-    desc: "Open any PDF and view the first 2 pages for free — check the content and handwriting quality before you decide to buy.",
+    desc: "View up to two sample pages for free when a preview is available — check the content and handwriting quality before you decide to buy.",
   },
   {
     num: "02",
@@ -89,7 +89,7 @@ const FAQS = [
   },
   {
     q: "What do I get in the free preview?",
-    a: "You can view the first 2 pages of any premium PDF for free, without logging in or paying, so you can check the content and quality yourself before buying.",
+    a: "Available previews show up to two sample pages for free, without signing in.",
   },
   {
     q: "Do you offer refunds?",
@@ -144,7 +144,7 @@ export default function PricingClient() {
 
             {/* Line items */}
             <div className="px-6 py-6 space-y-4">
-              <FeeRow label="Preview (2 pages)" value="Free" highlight="green" />
+              <FeeRow label="Preview (where available)" value="Free" highlight="green" />
               <FeeRow label="Full PDF" value="Per document" />
               <FeeRow label="Payment method" value="Razorpay (secure)" />
               <FeeRow label="Delivery" value="Instant, after payment" />

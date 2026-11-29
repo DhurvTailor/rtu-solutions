@@ -12,7 +12,7 @@
     { "name": "Subjects", "description": "Semester ke under subjects" },
     { "name": "Solutions", "description": "PDF solutions — CRUD + metadata" },
     { "name": "Upload", "description": "Azure Blob direct upload (2-step: SAS URL → metadata save)" },
-    { "name": "Download", "description": "Secure PDF download — Azure SAS redirect, login + payment check" },
+    { "name": "Download", "description": "Session-authorized PDF downloads and public samples" },
     { "name": "Payment", "description": "Razorpay order create + signature verify" },
     { "name": "Profile", "description": "Logged-in user ka student info" },
     { "name": "Users", "description": "Admin — saare users ki list" },
@@ -69,7 +69,7 @@
           },
           "pdf_url": {
             "type": "string",
-            "description": "Azure blob name (NOT full URL) — e.g. 1781970332363-notes.pdf",
+            "description": "Private Azure blob identifier returned only in the authorized admin view",
             "example": "1781970332363-notes.pdf"
           },
           "preview_blob_name": {
@@ -624,48 +624,25 @@
     "/api/download": {
       "get": {
         "tags": ["Download"],
-        "summary": "Secure PDF download — Azure SAS redirect (login required)",
-        "description": "**Security flow:** 1) Login check — nahi hai to `/login` redirect. 2) Agar premium — `purchases` table mein `payment_status='paid'` check. 3) Sab theek hai to Azure SAS URL (15 min valid, `attachment` disposition) generate karo aur redirect karo. 4) `download_history` mein log karo.\n\n**Important:** `pdf_url` column mein full URL nahi, sirf **blob name** store hota hai.",
+        "summary": "Download a PDF through an authenticated session",
+        "description": "Premium PDFs require a paid purchase when the server trial feature is disabled, which is the default. Existing trial claims do not grant access while it is disabled.",
         "parameters": [
-          { "name": "id", "in": "query", "required": true, "schema": { "type": "integer" }, "example": 8, "description": "Solution ID" }
+          { "name": "id", "in": "query", "required": true, "schema": { "type": "integer" }, "description": "Solution ID" }
         ],
         "responses": {
-          "302": { "description": "Azure SAS URL par redirect (file download start hogi)" },
-          "401": { "description": "Login nahi — /login par redirect" },
-          "403": { "description": "Premium solution — purchases table mein paid record nahi mila" },
-          "404": { "description": "Solution ya pdf_url nahi mila" },
-          "500": { "description": "Azure ya DB error" }
+          "200": { "description": "PDF attachment streamed through the application" },
+          "307": { "description": "Redirect to login" },
+          "403": { "description": "Payment required" },
+          "404": { "description": "PDF not found" }
         }
       }
     },
-    "/api/download/access": {
-      "get": {
+    "/api/download/trial": {
+      "post": {
         "tags": ["Download"],
-        "summary": "Download access pre-check — bina actual download trigger kiye",
-        "description": "Notes.jsx mein button click hone par pehle ye call hoti hai — decide karne ke liye ki `/api/download` seedha call karein ya `/checkout` pe bhejein. Isse user experience smooth rehta hai.",
-        "parameters": [
-          { "name": "id", "in": "query", "required": true, "schema": { "type": "integer" }, "example": 8 }
-        ],
-        "responses": {
-          "200": {
-            "description": "Access status",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "canDownloadFree": { "type": "boolean", "example": true },
-                    "reason": {
-                      "type": "string",
-                      "enum": ["free", "purchased", "trial_already_unlocked", "trial_new", "payment_required", "login_required"],
-                      "description": "free=free solution | purchased=paid kar chuka | trial_already_unlocked=pehle trial se mila tha | trial_new=naya trial slot available | payment_required=trial khatam, pay karo | login_required=login nahi hai"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
+        "deprecated": true,
+        "summary": "Retired standalone trial endpoint",
+        "responses": { "410": { "description": "Endpoint retired" } }
       }
     },
     "/api/downloads/history": {
@@ -692,14 +669,14 @@
     "/api/preview": {
       "get": {
         "tags": ["Download"],
-        "summary": "Solution ka 2-page preview PDF (public — no login required)",
-        "description": "**Security note:** Ye sirf pehle 2 pages dikhata hai — poora PDF nahi. `preview_blob_name` column se Azure SAS URL banata hai (`inline` content-disposition — browser mein khulega, download nahi hoga). Agar `preview_blob_name` NULL hai (purana solution) to 404 aata hai.\n\nPreview blob `pdf-lib` se **browser mein** ban jaata hai jab admin solution upload karta hai — Vercel server is process mein involved nahi hota.",
+        "summary": "Preview up to two sample pages without signing in",
+        "description": "The server creates an inline preview from the solution. At least one page is withheld from the public sample. Single-page and unavailable previews return 404.",
         "parameters": [
           { "name": "id", "in": "query", "required": true, "schema": { "type": "integer" }, "example": 8 }
         ],
         "responses": {
-          "302": { "description": "Azure preview SAS URL par redirect (inline — browser mein PDF render hoga)" },
-          "404": { "description": "preview_blob_name NULL hai — purana solution, preview available nahi" },
+          "200": { "description": "Inline sample PDF" },
+          "404": { "description": "No public sample available" },
           "500": { "description": "Azure ya DB error" }
         }
       }
@@ -708,7 +685,7 @@
       "post": {
         "tags": ["Payment"],
         "summary": "Razorpay order banao (login required)",
-        "description": "**CRITICAL SECURITY:** Price client se kabhi accept nahi karta — hamesha `solutions` table se DB se fetch karta hai. Isse koi bhi client-side price manipulation possible nahi. `purchases` table mein `pending` row insert hoti hai (ya update hoti hai agar pehle se exist karti).",
+        "description": "The server sets the amount from the stored solution price and reuses an existing pending order. An already-paid solution can be downloaded without opening a new order.",
         "requestBody": {
           "required": true,
           "content": {
@@ -751,7 +728,7 @@
       "post": {
         "tags": ["Payment"],
         "summary": "Razorpay HMAC signature verify karo — purchase paid mark karo",
-        "description": "**Security:** HMAC-SHA256 signature verify hoti hai `RAZORPAY_KEY_SECRET` se — isse fake payment attempts pakde jaate hain. Signature match hone par `purchases` table mein `payment_status='paid'`, `payment_id`, aur `razorpay_signature` set hota hai. Sirf is ke baad `/api/download` kaam karta hai us solution ke liye.",
+        "description": "The server checks the checkout signature and order ownership, then verifies the captured payment amount and currency before recording payment.",
         "requestBody": {
           "required": true,
           "content": {
@@ -783,7 +760,8 @@
               }
             }
           },
-          "400": { "description": "Signature mismatch — fake payment attempt" },
+          "202": { "description": "Payment authorized, awaiting capture" },
+          "400": { "description": "Invalid signature, amount, currency, or payment status" },
           "401": { "description": "Login required" },
           "403": { "description": "Ye order is user ka nahi — ownership check fail" },
           "404": { "description": "razorpay_order_id ke against purchases table mein row nahi mili" }

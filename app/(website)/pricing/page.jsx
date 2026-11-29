@@ -3,7 +3,7 @@ import PricingClient from "../../../src/components/PricingClient";
 export const metadata = {
   title: "Pricing | RTU Solutions",
   description:
-    "Pay only for the PDF you need — no fixed subscriptions. Preview the first 2 pages free, pay securely with Razorpay, and download instantly. See how RTU Solutions pricing works.",
+    "Pay only for the PDF you need — no fixed subscriptions. See free previews where available, pay securely with Razorpay, and download instantly. See how RTU Solutions pricing works.",
   keywords:
     "RTU Solutions pricing, RTU notes price, RTU PYQ solutions price, RTU study material cost, per PDF pricing, Razorpay secure payment",
   alternates: {

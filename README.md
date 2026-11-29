@@ -1,3 +1,13 @@
+## Free PDF trial configuration
+
+The trial is off unless the server environment explicitly sets the flag to true.
+
+    FREE_PDF_TRIAL_ENABLED=false
+
+Restart the local server after changing the flag. On a managed host, set it in the target environment for the approved release. The setting requires no database migration. A stored paid purchase still grants access. Existing trial history is preserved, but trial history grants access only while the feature is enabled. The legacy standalone redemption endpoint stays retired.
+
+Install optional Node dependencies for the preview renderer and use Node.js 22.13 or later. Before release, verify the largest paid PDF streams successfully on the target host. Confirm the Azure container is private and the Razorpay sandbox passes purchase, capture, and retry checks. Review any CDN cache of the old media endpoints and arrange invalidation where needed. Existing Azure links can remain valid until they expire. If immediate revocation is required, coordinate Azure signing credential rotation with the storage owner.
+
 📦web
 
  ┃ ┣ 📂app

@@ -72,17 +72,6 @@ const FAQS = [
     imgLabel: "Add image: faq-what-is-rtu.png",
   },
   {
-    id: "f2",
-    category: "General",
-    icon: BookOpen,
-    question: "Is any content available for free?",
-    answer:
-      "Yes. New users get free trial downloads to preview our content quality before purchasing full solutions.",
-    imgSrc: "/FAQimg/TWOpdfree.webp",
-    imgAlt: "Free trial downloads illustration",
-    imgLabel: "Add image: faq-free-trial.png",
-  },
-  {
     id: "f3",
     category: "Orders",
     icon: CreditCard,
