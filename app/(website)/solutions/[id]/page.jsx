@@ -103,7 +103,7 @@ export default async function SolutionPage({ params }) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <SolutionDetailClient solution={solution} />
+      <SolutionDetailClient key={solution.id} solution={solution} />
     </>
   );
 }

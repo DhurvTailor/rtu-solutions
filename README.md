@@ -1,12 +1,10 @@
-## Free PDF trial configuration
+## PDF access and previews
 
-The trial is off unless the server environment explicitly sets the flag to true.
+Premium downloads require a paid purchase. The free PDF trial is permanently disabled and the standalone redemption endpoint is retired.
 
-    FREE_PDF_TRIAL_ENABLED=false
+The Node.js preview route uses the private original to generate a separate sample. It shows one page of a two-page PDF and the first two pages of longer PDFs. A single-page PDF gets a generated preview card. Use Node.js 22.13 or later with native optional dependencies installed.
 
-Restart the local server after changing the flag. On a managed host, set it in the target environment for the approved release. The setting requires no database migration. A stored paid purchase still grants access. Existing trial history is preserved, but trial history grants access only while the feature is enabled. The legacy standalone redemption endpoint stays retired.
-
-Install optional Node dependencies for the preview renderer and use Node.js 22.13 or later. Before release, verify the largest paid PDF streams successfully on the target host. Confirm the Azure container is private and the Razorpay sandbox passes purchase, capture, and retry checks. Review any CDN cache of the old media endpoints and arrange invalidation where needed. Existing Azure links can remain valid until they expire. If immediate revocation is required, coordinate Azure signing credential rotation with the storage owner.
+Before release, verify that the largest paid PDF streams on the target host, the Azure container is private, and Razorpay sandbox passes purchase, capture, and retry checks. Review CDN caches for legacy media endpoints. Previously issued Azure links may remain valid until they expire. For immediate revocation, coordinate signing credential rotation with the storage owner.
 
 📦web
 
@@ -132,7 +130,6 @@ Install optional Node dependencies for the preview renderer and use Node.js 22.1
  ┃ ┃ ┣ 📜authOptions.ts
  ┃ ┃ ┣ 📜azureBlob.ts
  ┃ ┃ ┣ 📜db.js
- ┃ ┃ ┣ 📜trialService.js
  ┃ ┃ ┗ 📜utils.ts
  ┃ ┣ 📂public
  ┃ ┃ ┣ 📂l

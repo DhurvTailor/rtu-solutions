@@ -6,7 +6,7 @@ import { useSession, signIn } from "next-auth/react";
 import {
   FaLock, FaCreditCard, FaCheckCircle,
   FaFilePdf, FaInfinity, FaHeadset,
-  FaYoutube, FaDownload, FaGift,
+  FaYoutube, FaDownload,
 } from "react-icons/fa";
 
 // ── Safely convert ANY error shape (object, Error, string, null) into a readable string ──
@@ -54,26 +54,12 @@ function CheckoutContent() {
   const [error, setError] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
 
-  const [trialBalance, setTrialBalance] = useState(null);
-  const userId = session?.user?.id;
-  const trialsLeft = trialBalance?.userId === userId ? trialBalance?.trialsLeft ?? 0 : 0;
-
   const TYPE_LABELS = {
     complete_notes: "Complete Notes",
     important_questions: "Important Questions",
     pyq_solutions: "PYQ Solutions",
     assignment: "Assignment",
   };
-
-  useEffect(() => {
-    if (status !== "authenticated" || !userId) return;
-    const controller = new AbortController();
-    fetch("/api/user/trial-status", { signal: controller.signal })
-      .then((r) => r.json())
-      .then((data) => setTrialBalance({ userId, trialsLeft: data.enabled ? data.trialsLeft : 0 }))
-      .catch(() => {});
-    return () => controller.abort();
-  }, [status, userId]);
 
   useEffect(() => {
     if (document.getElementById("rzp-script")) return;
@@ -96,14 +82,7 @@ function CheckoutContent() {
       .finally(() => setLoading(false));
   }, [solutionId]);
 
-  const isPremium = solution?.is_premium === 1 || solution?.is_premium === true;
   const price = parseFloat(solution?.price || 0);
-
-  // ── TRIAL DOWNLOAD — seedha download route par bhejo ──
-  const handleTrialDownload = () => {
-    if (status !== "authenticated") { signIn("google"); return; }
-    window.location.href = downloadUrl;
-  };
 
   // ── NORMAL RAZORPAY PAYMENT ──
   const handlePay = async () => {
@@ -202,8 +181,6 @@ function CheckoutContent() {
     </main>
   );
 
-  const showTrialOption = isPremium && status === "authenticated" && trialsLeft > 0;
-
   return (
     <main className="min-h-screen bg-gray-100 pb-28 lg:pb-0">
 
@@ -279,7 +256,7 @@ function CheckoutContent() {
                   ))}
                 </div>
 
-                {solution?.preview_blob_name && (
+                {solution?.has_preview && (
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-3">Free Preview</p>
                     <button
@@ -343,20 +320,6 @@ function CheckoutContent() {
               ))}
             </div>
 
-            {showTrialOption && (
-              <div className="bg-green-50 border border-green-200 rounded-2xl p-4 flex items-start gap-3">
-                <FaGift className="text-green-600 shrink-0 mt-0.5" size={18} />
-                <div>
-                  <p className="text-sm font-bold text-green-800">
-                    {trialsLeft} Free PDF{trialsLeft > 1 ? "s" : ""} Available!
-                  </p>
-                  <p className="text-xs text-green-600 mt-0.5">
-                    This PDF is free for you — no payment needed
-                  </p>
-                </div>
-              </div>
-            )}
-
             <div className="bg-white rounded-2xl border border-gray-200 p-4 sm:p-5">
               <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-4">Order Summary</p>
               <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-xl mb-4 border border-gray-100">
@@ -372,14 +335,7 @@ function CheckoutContent() {
               <div className="space-y-2 text-sm text-gray-500 mb-3">
                 <div className="flex justify-between">
                   <span>Subtotal</span>
-                  {showTrialOption ? (
-                    <span className="font-medium">
-                      <span className="line-through text-gray-400 mr-1">₹{price.toFixed(0)}</span>
-                      <span className="text-green-600 font-bold">FREE</span>
-                    </span>
-                  ) : (
-                    <span className="font-medium text-gray-700">₹{price.toFixed(0)}</span>
-                  )}
+                  <span className="font-medium text-gray-700">₹{price.toFixed(0)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>GST</span>
@@ -388,11 +344,7 @@ function CheckoutContent() {
               </div>
               <div className="border-t border-gray-100 pt-3 flex justify-between items-center">
                 <span className="font-bold text-gray-900 text-sm">Total</span>
-                {showTrialOption ? (
-                  <span className="text-2xl font-bold text-green-600">₹0</span>
-                ) : (
-                  <span className="text-2xl font-bold text-orange-500">₹{price.toFixed(0)}</span>
-                )}
+                <span className="text-2xl font-bold text-orange-500">₹{price.toFixed(0)}</span>
               </div>
             </div>
 
@@ -418,19 +370,17 @@ function CheckoutContent() {
               )}
             </div>
 
-            {!showTrialOption && (
-              <div className="bg-white rounded-2xl border border-gray-200 p-4 sm:p-5">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-3">Payment Method</p>
-                <div className="flex items-center gap-3 p-3 border border-amber-100 bg-amber-50 rounded-xl">
-                  <FaCreditCard className="text-amber-600 shrink-0" size={18} />
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-gray-800">Razorpay</p>
-                    <p className="text-xs text-gray-500">UPI · Card · Net Banking · Wallets</p>
-                  </div>
-                  <FaCheckCircle className="text-green-500 shrink-0 ml-auto" size={14} />
+            <div className="bg-white rounded-2xl border border-gray-200 p-4 sm:p-5">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-3">Payment Method</p>
+              <div className="flex items-center gap-3 p-3 border border-amber-100 bg-amber-50 rounded-xl">
+                <FaCreditCard className="text-amber-600 shrink-0" size={18} />
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-gray-800">Razorpay</p>
+                  <p className="text-xs text-gray-500">UPI · Card · Net Banking · Wallets</p>
                 </div>
+                <FaCheckCircle className="text-green-500 shrink-0 ml-auto" size={14} />
               </div>
-            )}
+            </div>
 
             {error && (
               <div className="bg-red-50 border border-red-100 rounded-xl p-3">
@@ -440,25 +390,15 @@ function CheckoutContent() {
 
             {/* CTA Button — desktop/tablet only, mobile uses fixed bottom bar */}
             <div className="hidden lg:block">
-              {showTrialOption ? (
-                <button
-                  onClick={handleTrialDownload}
-                  className="w-full py-4 rounded-2xl font-bold text-white text-base flex items-center justify-center gap-2 transition-all active:scale-95 bg-green-600 hover:bg-green-700"
-                >
-                  <FaGift size={14} />
-                  Download Free (Trial)
-                </button>
-              ) : (
-                <button
-                  onClick={handlePay}
-                  disabled={paying || !solution}
-                  className="w-full py-4 rounded-2xl font-bold text-white text-base flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
-                  style={{ background: paying || !solution ? "#9ca3af" : "#D85A30" }}
-                >
-                  <FaLock size={14} />
-                  {paying ? "Processing..." : `Pay ₹${price.toFixed(0)} Securely`}
-                </button>
-              )}
+              <button
+                onClick={handlePay}
+                disabled={paying || !solution}
+                className="w-full py-4 rounded-2xl font-bold text-white text-base flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+                style={{ background: paying || !solution ? "#9ca3af" : "#D85A30" }}
+              >
+                <FaLock size={14} />
+                {paying ? "Processing..." : `Pay ₹${price.toFixed(0)} Securely`}
+              </button>
             </div>
 
             {/* ── NEW: clickable Watch Free Video button (only YouTube info box changed) ── */}
@@ -491,32 +431,18 @@ function CheckoutContent() {
         <div className="max-w-4xl mx-auto flex items-center gap-3">
           <div className="shrink-0">
             <p className="text-[10px] text-gray-400 font-medium uppercase tracking-wide">Total</p>
-            {showTrialOption ? (
-              <span className="text-lg font-bold text-green-600">₹0</span>
-            ) : (
-              <span className="text-lg font-bold text-orange-500">₹{price.toFixed(0)}</span>
-            )}
+            <span className="text-lg font-bold text-orange-500">₹{price.toFixed(0)}</span>
           </div>
           <div className="flex-1 min-w-0">
-            {showTrialOption ? (
-              <button
-                onClick={handleTrialDownload}
-                className="w-full py-3.5 rounded-2xl font-bold text-white text-sm flex items-center justify-center gap-2 transition-all active:scale-95 bg-green-600"
-              >
-                <FaGift size={14} />
-                Download Free
-              </button>
-            ) : (
-              <button
-                onClick={handlePay}
-                disabled={paying || !solution}
-                className="w-full py-3.5 rounded-2xl font-bold text-white text-sm flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
-                style={{ background: paying || !solution ? "#9ca3af" : "#D85A30" }}
-              >
-                <FaLock size={13} />
-                {paying ? "Processing..." : `Pay ₹${price.toFixed(0)} Securely`}
-              </button>
-            )}
+            <button
+              onClick={handlePay}
+              disabled={paying || !solution}
+              className="w-full py-3.5 rounded-2xl font-bold text-white text-sm flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+              style={{ background: paying || !solution ? "#9ca3af" : "#D85A30" }}
+            >
+              <FaLock size={13} />
+              {paying ? "Processing..." : `Pay ₹${price.toFixed(0)} Securely`}
+            </button>
           </div>
         </div>
       </div>

@@ -358,33 +358,27 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   FiLock,
   FiDownload,
-  FiFileText,
   FiShare2,
   FiCopy,
   FiCheck,
-  FiInfo,
 } from "react-icons/fi";
 import { FaWhatsapp, FaYoutube } from "react-icons/fa";
 import toast from "react-hot-toast";
 
-import { Document, Page, pdfjs } from "react-pdf";
 import DOMPurify from "dompurify";
 
-import "react-pdf/dist/Page/AnnotationLayer.css";
-import "react-pdf/dist/Page/TextLayer.css";
-
-/*
- * PDF.js worker
- *
- * CDN worker use kiya gaya hai taaki Next.js deployment ke
- * production build mein worker bundle karne ki problem na aaye.
- */
-pdfjs.GlobalWorkerOptions.workerSrc =
-  `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
-
+const SolutionPdfPreview = dynamic(() => import("./SolutionPdfPreview"), {
+  ssr: false,
+  loading: () => (
+    <p role="status" className="min-h-75 py-12 text-center text-sm text-gray-500">
+      Loading preview...
+    </p>
+  ),
+});
 
 function slugify(text) {
   if (!text) return "";
@@ -402,50 +396,21 @@ export default function SolutionDetailClient({ solution }) {
   const [copied, setCopied] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
 
-  const [numPages, setNumPages] = useState(0);
-  const [pdfError, setPdfError] = useState(false);
-  const [pdfLoading, setPdfLoading] = useState(true);
+  const descriptionRef = useRef(null);
 
-  const [containerWidth, setContainerWidth] = useState(0);
-
-  const previewRef = useRef(null);
+  useEffect(() => {
+    const description = descriptionRef.current;
+    if (!description) return;
+    description.innerHTML = DOMPurify.sanitize(solution.description, {
+      USE_PROFILES: { html: true },
+    });
+  }, [solution.description]);
 
   const price = parseFloat(solution.price || 0);
 
   const shareUrl =
     `https://www.rtu-solutions.me/solutions/` +
     `${solution.id}-${slugify(solution.title)}`;
-
-  const previewUrl = `/api/preview?id=${solution.id}`;
-
-
-  /*
-   * Responsive PDF width
-   */
-  useEffect(() => {
-    if (!previewRef.current) return;
-
-    const element = previewRef.current;
-
-    const updateWidth = () => {
-      const width = element.clientWidth;
-
-      if (width > 0) {
-        setContainerWidth(width);
-      }
-    };
-
-    updateWidth();
-
-    const observer = new ResizeObserver(updateWidth);
-
-    observer.observe(element);
-
-    return () => {
-      observer.disconnect();
-    };
-  }, []);
-
 
   /*
    * Copy link
@@ -503,41 +468,6 @@ export default function SolutionDetailClient({ solution }) {
   };
 
 
-  /*
-   * PDF successfully loaded
-   */
-  const handlePdfLoadSuccess = ({ numPages }) => {
-    // Sirf first 2 pages preview mein dikhayenge
-    setNumPages(Math.min(numPages, 2));
-
-    setPdfLoading(false);
-    setPdfError(false);
-  };
-
-
-  /*
-   * PDF loading error
-   */
-  const handlePdfLoadError = (error) => {
-    console.error("PDF preview error:", error);
-
-    setPdfLoading(false);
-    setPdfError(true);
-  };
-
-
-  /*
-   * Sanitize description HTML
-   */
-  const safeDescription = solution.description
-    ? DOMPurify.sanitize(solution.description, {
-        USE_PROFILES: {
-          html: true,
-        },
-      })
-    : "";
-
-
   return (
     <main className="min-h-screen bg-gray-50 py-5 sm:py-8 lg:py-10 px-3 sm:px-5 lg:px-6">
 
@@ -546,206 +476,13 @@ export default function SolutionDetailClient({ solution }) {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 lg:gap-7">
 
 
-          {/* =====================================================
-              PDF PREVIEW
-          ====================================================== */}
-
           <section className="lg:col-span-2 min-w-0">
-
-            <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm">
-
-              {/* Preview Header */}
-
-              <div className="flex items-center justify-between px-4 sm:px-5 py-3 border-b border-gray-100">
-
-                <div className="flex items-center gap-2 min-w-0">
-
-                  <FiFileText
-                    size={17}
-                    className="text-[#E8700A] shrink-0"
-                  />
-
-                  <span className="text-sm font-semibold text-[#071A3D] truncate">
-                    Preview
-                  </span>
-
-                </div>
-
-
-                {numPages > 0 && (
-                  <span className="text-xs text-gray-400 shrink-0">
-                    {numPages} sample{" "}
-                    {numPages === 1 ? "page" : "pages"}
-                  </span>
-                )}
-
-              </div>
-
-
-              {/* =================================================
-                  PDF AREA
-              ================================================== */}
-
-              <div
-                ref={previewRef}
-                className="w-full bg-gray-100 p-2 sm:p-4"
-              >
-
-                {solution.preview_blob_name ? (
-
-                  <div className="w-full">
-
-
-                    {/* Loading */}
-
-                    {pdfLoading && (
-
-                      <div className="min-h-75 flex flex-col items-center justify-center text-gray-400">
-
-                        <div className="w-8 h-8 border-2 border-gray-300 border-t-[#E8700A] rounded-full animate-spin mb-3" />
-
-                        <p className="text-sm">
-                          Loading preview...
-                        </p>
-
-                      </div>
-
-                    )}
-
-
-                    {/* Error */}
-
-                    {pdfError && (
-
-                      <div className="min-h-75 flex flex-col items-center justify-center text-gray-400">
-
-                        <FiFileText
-                          size={32}
-                          className="mb-3"
-                        />
-
-                        <p className="text-sm text-center">
-                          Preview load nahi ho paya.
-                        </p>
-
-                      </div>
-
-                    )}
-
-
-                    {/* PDF */}
-
-                    {!pdfError && (
-
-                      <Document
-                        file={previewUrl}
-                        onLoadSuccess={handlePdfLoadSuccess}
-                        onLoadError={handlePdfLoadError}
-                        loading={null}
-                      >
-
-                        {Array.from(
-                          { length: numPages },
-                          (_, index) => (
-
-                            <div
-                              key={index}
-                              className="w-full flex justify-center mb-3 last:mb-0"
-                            >
-
-                              <div className="bg-white shadow-sm rounded-sm overflow-hidden max-w-full">
-
-                                <Page
-                                  pageNumber={index + 1}
-                                  width={
-                                    containerWidth > 20
-                                      ? Math.min(
-                                          containerWidth,
-                                          850
-                                        )
-                                      : undefined
-                                  }
-                                  renderTextLayer={false}
-                                  renderAnnotationLayer={false}
-                                  loading={
-                                    <div className="w-full min-h-75 flex items-center justify-center text-gray-400">
-
-                                      <span className="text-sm">
-                                        Loading page...
-                                      </span>
-
-                                    </div>
-                                  }
-                                />
-
-                              </div>
-
-                            </div>
-
-                          )
-                        )}
-
-                      </Document>
-
-                    )}
-
-                  </div>
-
-                ) : (
-
-                  <div className="min-h-75 flex flex-col items-center justify-center text-gray-400">
-
-                    <FiFileText
-                      size={30}
-                      className="mb-3"
-                    />
-
-                    <p className="text-sm">
-                      Is solution ke liye preview available nahi hai
-                    </p>
-
-                  </div>
-
-                )}
-
-              </div>
-
-
-              {/* =================================================
-                  DISCLAIMER
-              ================================================== */}
-
-              {solution.preview_blob_name && (
-
-                <div className="flex items-start gap-2 px-4 py-3 bg-amber-50 border-t border-amber-100">
-
-                  <FiInfo
-                    size={14}
-                    className="text-amber-500 mt-0.5 shrink-0"
-                  />
-
-                  <p className="text-xs text-amber-700 leading-relaxed">
-
-                    PDF ke sirf{" "}
-
-                    <span className="font-semibold">
-                      up to 2 sample pages
-                    </span>{" "}
-
-                    preview ke liye dikhaye gaye hain.
-                    Complete file purchase ke baad available hogi.
-
-                  </p>
-
-                </div>
-
-              )}
-
-            </div>
-
+            <SolutionPdfPreview
+              id={solution.id}
+              hasPreview={solution.has_preview}
+              isPremium={solution.is_premium}
+            />
           </section>
-
-
 
           {/* =====================================================
               DETAILS / BUY
@@ -861,13 +598,11 @@ export default function SolutionDetailClient({ solution }) {
                   DESCRIPTION
               ================================================== */}
 
-              {safeDescription && (
+              {solution.description && (
 
                 <div
+                  ref={descriptionRef}
                   className="solution-description mt-4 text-sm text-gray-600 leading-6 wrap-break-word"
-                  dangerouslySetInnerHTML={{
-                    __html: safeDescription,
-                  }}
                 />
 
               )}

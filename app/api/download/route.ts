@@ -3,7 +3,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import { openBlobDownload } from "@/lib/azureBlob";
-import { isFreePdfTrialEnabled, redeemTrialDownload } from "@/lib/trialService";
 import { getSolutionById, isSolutionPdfBlob } from "@/services/solutionService";
 import { hasUserPurchased } from "@/services/purchaseService";
 import { logDownload } from "@/services/downloadHistoryService";
@@ -40,8 +39,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "This listing cannot deliver a premium PDF" }, { status: 403, headers: privateHeaders });
     }
 
-    const needsPayment = Boolean(solution.is_premium) && !(await hasUserPurchased(userId, id));
-    if (needsPayment && !isFreePdfTrialEnabled()) {
+    if (solution.is_premium && !(await hasUserPurchased(userId, id))) {
       return NextResponse.json({ error: "Payment required" }, { status: 403, headers: privateHeaders });
     }
 
@@ -51,14 +49,7 @@ export async function GET(req: NextRequest) {
     }
 
     stream = download.stream;
-    if (needsPayment) {
-      if (!(await redeemTrialDownload(userId, id))) {
-        stream.destroy();
-        return NextResponse.json({ error: "Payment required" }, { status: 403, headers: privateHeaders });
-      }
-    } else {
-      await logDownload(userId, id, false);
-    }
+    await logDownload(userId, id, false);
 
     const filename = (solution.title || "solution").replace(/[^a-zA-Z0-9.\-_ ]/g, "_").trim() || "solution";
     const headers = new Headers({

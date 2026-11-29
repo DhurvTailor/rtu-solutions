@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { PDFDocument } from "pdf-lib";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Input } from "../components/ui/input";
 import { Button } from "../components/ui/button";
@@ -63,18 +62,6 @@ export default function SolutionForm() {
 
   const fileInputRef = useRef(null);
   const thumbnailInputRef = useRef(null);
-
-  // ── PDF preview generator ──
-  const generatePreviewPdf = async (file) => {
-    const originalBytes = await file.arrayBuffer();
-    const srcDoc = await PDFDocument.load(originalBytes);
-    const previewDoc = await PDFDocument.create();
-    const pageCount = Math.min(2, srcDoc.getPageCount());
-    const pages = await previewDoc.copyPages(srcDoc, [...Array(pageCount).keys()]);
-    pages.forEach((p) => previewDoc.addPage(p));
-    const previewBytes = await previewDoc.save();
-    return new Blob([previewBytes], { type: "application/pdf" });
-  };
 
   // ── Reset form ──
   const resetForm = () => {
@@ -177,7 +164,6 @@ export default function SolutionForm() {
     try {
       setLoading(true);
       let finalBlobName = existingPdfUrl;
-      let finalPreviewBlobName = existingPreviewBlobName;
       let finalThumbnailBlobName = existingThumbnailBlobName;
 
       // ── Upload new PDF ──
@@ -190,16 +176,6 @@ export default function SolutionForm() {
         const urlData = await urlRes.json();
         if (!urlData.success) throw new Error(urlData.error || "Upload URL failed");
 
-        const previewUrlRes = await fetch("/api/upload-url", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ fileName: `preview-${pdfFile.name}` }),
-        });
-        const previewUrlData = await previewUrlRes.json();
-        if (!previewUrlData.success) throw new Error("Preview URL failed");
-
-        setUploadProgress("Generating 2-page preview...");
-        const previewBlob = await generatePreviewPdf(pdfFile);
-
         setUploadProgress("Uploading PDF to Azure...");
         const azRes = await fetch(urlData.uploadUrl, {
           method: "PUT",
@@ -208,16 +184,7 @@ export default function SolutionForm() {
         });
         if (!azRes.ok) throw new Error("PDF upload failed — check CORS settings");
 
-        setUploadProgress("Uploading preview PDF...");
-        const pvRes = await fetch(previewUrlData.uploadUrl, {
-          method: "PUT",
-          headers: { "x-ms-blob-type": "BlockBlob", "Content-Type": "application/pdf" },
-          body: previewBlob,
-        });
-        if (!pvRes.ok) throw new Error("Preview upload failed");
-
         finalBlobName = urlData.blobName;
-        finalPreviewBlobName = previewUrlData.blobName;
       }
 
       // ── Upload thumbnail ──
@@ -250,7 +217,6 @@ export default function SolutionForm() {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             blobName: finalBlobName,
-            previewBlobName: finalPreviewBlobName,
             thumbnailBlobName: finalThumbnailBlobName,
             youtube_url: youtubeUrl.trim() || null,
             oldBlobName: editingId && pdfFile ? existingPdfUrl : null,
@@ -271,7 +237,7 @@ export default function SolutionForm() {
           body: JSON.stringify({
             id: editingId, subject_id: subjectId, title,
             solution_type: solutionType, pdf_url: finalBlobName,
-            preview_blob_name: finalPreviewBlobName,
+            preview_blob_name: existingPreviewBlobName,
             thumbnail_blob_name: finalThumbnailBlobName,
             youtube_url: youtubeUrl.trim() || null,
             description, price: parseFloat(price),
@@ -495,7 +461,7 @@ export default function SolutionForm() {
                   <div>
                     <p className="font-semibold text-green-700">✅ {pdfFile.name}</p>
                     <p className="text-xs text-gray-500 mt-1">{(pdfFile.size / 1024 / 1024).toFixed(2)} MB</p>
-                    <p className="text-xs text-blue-500 mt-1">First 2 pages preview will be auto-generated</p>
+                    <p className="text-xs text-blue-500 mt-1">A sample will be generated when someone opens the preview.</p>
                     <button
                       type="button"
                       onClick={(e) => { e.stopPropagation(); setPdfFile(null); if (fileInputRef.current) fileInputRef.current.value = ""; }}

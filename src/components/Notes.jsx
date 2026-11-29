@@ -12,7 +12,6 @@ import {
   FiDownload,
   FiChevronRight,
 } from "react-icons/fi";
-import { FaGift } from "react-icons/fa";
 
 const SOLUTION_TYPE_LABELS = {
   complete_notes: "Complete Notes",
@@ -43,33 +42,6 @@ function truncateDesc(text, limit = 180) {
     : text;
 }
 
-// STATUS BADGE
-function StatusBadge({ sol, isFree }) {
-  if (sol.is_premium && isFree) {
-    return (
-      <span className="absolute top-2.5 left-2.5 z-10 flex items-center gap-1.5 rounded-lg border border-green-300 bg-green-100 px-2.5 py-1 text-[11px] sm:text-xs font-bold text-green-800 shadow-sm">
-        <FaGift size={11} />
-        FREE Trial
-      </span>
-    );
-  }
-
-  // if (sol.is_premium) {
-  //   return (
-  //     <span className="absolute top-2.5 left-2.5 z-10 flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-100 px-2.5 py-1 text-[11px] sm:text-xs font-bold text-amber-800 shadow-sm">
-  //       <FiLock size={11} />
-  //       Premium · ₹{parseFloat(sol.price || 0).toFixed(0)}
-  //     </span>
-  //   );
-  // }
-
-  // return (
-  //   <span className="absolute top-2.5 left-2.5 z-10 rounded-lg border border-emerald-300 bg-emerald-100 px-2.5 py-1 text-[11px] sm:text-xs font-bold text-emerald-800 shadow-sm">
-  //     Free
-  //   </span>
-  // );
-}
-
 // TYPE BADGE
 function TypeBadge({ type }) {
   return (
@@ -93,19 +65,7 @@ function SeePdfButton({ sol }) {
 }
 
 // ACTION BUTTON
-function ActionButton({ sol, isFree }) {
-  if (sol.is_premium && isFree) {
-    return (
-      <a
-        href={`/checkout?solution_id=${sol.id}`}
-        className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-3 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-emerald-700 transition-all"
-      >
-        <FaGift size={14} />
-        Get FREE
-      </a>
-    );
-  }
-
+function ActionButton({ sol }) {
   if (sol.is_premium) {
     return (
       <a
@@ -130,7 +90,7 @@ function ActionButton({ sol, isFree }) {
 }
 
 // HORIZONTAL SOLUTION CARD
-function SolutionCard({ sol, isFree }) {
+function SolutionCard({ sol }) {
   return (
     <article className="group flex w-full min-w-0 flex-col sm:flex-row overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm hover:border-orange-300 hover:shadow-lg transition-all duration-300">
 
@@ -158,8 +118,7 @@ function SolutionCard({ sol, isFree }) {
 
   </div>
 
-  {/* <StatusBadge sol={sol} isFree={isFree} />
-  <TypeBadge type={sol.solution_type} /> */}
+  {/* <TypeBadge type={sol.solution_type} /> */}
 
 </div>
 
@@ -186,7 +145,7 @@ function SolutionCard({ sol, isFree }) {
         {/* BUTTONS */}
         <div className="flex w-full flex-wrap gap-2 sm:max-w-[380px]">
           <SeePdfButton sol={sol} />
-          <ActionButton sol={sol} isFree={isFree} />
+          <ActionButton sol={sol} />
         </div>
 
       </div>
@@ -210,15 +169,6 @@ export default function Notes() {
   const [loadingSubjects, setLoadingSubjects] = useState(false);
   const [loadingSolutions, setLoadingSolutions] = useState(false);
 
-  const [trialsLeft, setTrialsLeft] = useState(0);
-
-  // TRIAL STATUS
-  useEffect(() => {
-    fetch("/api/user/trial-status")
-      .then((r) => r.json())
-      .then((data) => setTrialsLeft(data.enabled ? data.trialsLeft : 0))
-      .catch(() => {});
-  }, []);
 
   // GET DEGREES
   useEffect(() => {
@@ -361,19 +311,6 @@ export default function Notes() {
       {/* RESET BUTTON */}
    
     </div>
-
-    {/* TRIAL BANNER */}
-    {trialsLeft > 0 && (
-      <div className="mt-3 flex justify-center">
-        <div className="inline-flex max-w-full items-center gap-2 rounded-xl border border-green-400/30 bg-green-500/10 px-3 py-2">
-          <FaGift className="shrink-0 text-green-400" size={14} />
-
-          <span className="text-xs font-semibold text-green-300 sm:text-sm">
-            {trialsLeft} Free PDF{trialsLeft > 1 ? "s" : ""} remaining — Download any premium PDF free!
-          </span>
-        </div>
-      </div>
-    )}
 
   </div>
 </header>
@@ -594,7 +531,6 @@ export default function Notes() {
                   <SolutionCard
                     key={sol.id}
                     sol={sol}
-                    isFree={trialsLeft > 0}
                   />
                 ))}
 
