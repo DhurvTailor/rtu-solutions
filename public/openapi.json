@@ -75,8 +75,12 @@
           "preview_blob_name": {
             "type": "string",
             "nullable": true,
-            "description": "2-page preview ka Azure blob name — NULL agar purana solution hai",
+            "description": "Legacy preview blob identifier returned only in the authorized admin view",
             "example": "1781970332363-preview-notes.pdf"
+          },
+          "has_preview": {
+            "type": "boolean",
+            "description": "Whether this listing has a PDF source for the public preview"
           },
           "description": { "type": "string", "nullable": true },
           "is_premium": { "type": "integer", "enum": [0, 1], "example": 1 },
@@ -670,14 +674,15 @@
       "get": {
         "tags": ["Download"],
         "summary": "Preview up to two sample pages without signing in",
-        "description": "The server creates an inline preview from the solution. At least one page is withheld from the public sample. Single-page and unavailable previews return 404.",
+        "description": "The server returns an inline PDF with up to two sample pages and withholds at least one source page. A single-page document gets a generated preview card.",
         "parameters": [
           { "name": "id", "in": "query", "required": true, "schema": { "type": "integer" }, "example": 8 }
         ],
         "responses": {
           "200": { "description": "Inline sample PDF" },
+          "400": { "description": "Invalid solution ID" },
           "404": { "description": "No public sample available" },
-          "500": { "description": "Azure ya DB error" }
+          "500": { "description": "Preview generation failed" }
         }
       }
     },

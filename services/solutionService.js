@@ -7,7 +7,9 @@ import db from "../lib/db.js";
 export function toPublicSolution(solution) {
   if (!solution) return solution;
   const data = { ...solution };
+  if ("pdf_url" in data) data.has_preview = Boolean(data.pdf_url);
   delete data.pdf_url;
+  delete data.preview_blob_name;
   return data;
 }
 
