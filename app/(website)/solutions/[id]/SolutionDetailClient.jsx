@@ -359,6 +359,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import {
   FiLock,
   FiDownload,
@@ -657,7 +658,7 @@ export default function SolutionDetailClient({ solution }) {
                     </p>
 
 
-                    <a
+                    <Link
                       href={`/checkout?solution_id=${solution.id}`}
                       className="w-full inline-flex items-center justify-center gap-2 bg-[#071A3D] hover:bg-[#0d2a5e] active:bg-[#05132c] text-white py-3 rounded-xl font-semibold transition"
                     >
@@ -666,7 +667,7 @@ export default function SolutionDetailClient({ solution }) {
 
                       Buy & Download
 
-                    </a>
+                    </Link>
 
                   </>
 
