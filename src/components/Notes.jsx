@@ -2,6 +2,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { SiGoogledrive } from "react-icons/si";
 import {
   FiX,
@@ -68,13 +69,16 @@ function SeePdfButton({ sol }) {
 function ActionButton({ sol }) {
   if (sol.is_premium) {
     return (
-      <a
+      <Link
         href={`/checkout?solution_id=${sol.id}`}
+        onClick={() => {
+          if (sol?.id) window.sessionStorage.setItem("rtu_checkout_solution_id", String(sol.id));
+        }}
         className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[#e8861e] px-3 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-[#1b3d70] transition-all"
       >
         <FiLock size={14} />
         Buy ₹{parseFloat(sol.price || 0).toFixed(0)}
-      </a>
+      </Link>
     );
   }
 

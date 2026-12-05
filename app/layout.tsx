@@ -107,13 +107,6 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData) }}
         />
 
-        {/* Razorpay — lazyOnload: sirf checkout pe chahiye */}
-        <Script
-          id="razorpay"
-          src="https://checkout.razorpay.com/v1/checkout.js"
-          strategy="lazyOnload"
-        />
-
         {/* AdSense — lazyOnload: LCP block na kare */}
         <Script
           id="adsense"
