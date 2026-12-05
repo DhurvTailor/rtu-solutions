@@ -660,6 +660,9 @@ export default function SolutionDetailClient({ solution }) {
 
                     <Link
                       href={`/checkout?solution_id=${solution.id}`}
+                      onClick={() => {
+                        if (solution?.id) window.sessionStorage.setItem("rtu_checkout_solution_id", String(solution.id));
+                      }}
                       className="w-full inline-flex items-center justify-center gap-2 bg-[#071A3D] hover:bg-[#0d2a5e] active:bg-[#05132c] text-white py-3 rounded-xl font-semibold transition"
                     >
 

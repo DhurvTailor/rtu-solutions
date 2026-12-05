@@ -1,6 +1,7 @@
 import { parseSolutionId } from "@/lib/solutionId";
 import { getSolutionById, toPublicSolution } from "@/services/solutionService";
 import CheckoutClient from "./CheckoutClient";
+import CheckoutRecovery from "./CheckoutRecovery";
 
 function CheckoutError({ message }) {
   return (
@@ -11,9 +12,11 @@ function CheckoutError({ message }) {
 }
 
 export default async function CheckoutPage({ searchParams }) {
-  const { solution_id: rawId } = await searchParams;
+  const params = await searchParams;
+  const rawValue = params?.solution_id ?? params?.solutionId ?? params?.id;
+  const rawId = Array.isArray(rawValue) ? rawValue[0] : rawValue;
   if (rawId === undefined) {
-    return <CheckoutError message="Missing solution ID. Open checkout from the PDF’s Buy button." />;
+    return <CheckoutRecovery />;
   }
 
   const id = parseSolutionId(rawId);

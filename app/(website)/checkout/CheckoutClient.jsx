@@ -72,6 +72,7 @@ export default function CheckoutClient({ solution }) {
   const [error, setError] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
   const [paymentResponse, setPaymentResponse] = useState(null);
+  const [paymentPending, setPaymentPending] = useState(false);
   const [confirmedDownload, setConfirmedDownload] = useState("");
 
   useEffect(() => () => orderRequest.current?.abort(), []);
@@ -104,9 +105,11 @@ export default function CheckoutClient({ solution }) {
       const result = await response.json().catch(() => null);
       if (signal.aborted) return;
       if (response.status === 202 && result?.pending) {
+        setPaymentPending(true);
         retry();
         return;
       }
+      setPaymentPending(false);
       if (!response.ok || !result?.success || Number(result.solutionId) !== solution.id) {
         const message = getErrorMessage(result?.error, "Payment verification failed.");
         setError(`${message} Check My Purchases before making another payment.`);
@@ -128,14 +131,15 @@ export default function CheckoutClient({ solution }) {
   const price = isPremium ? (orderAmount === null ? Number(solution.price) : orderAmount / 100) : 0;
   const priceLabel = `₹${price.toFixed(price % 1 ? 2 : 0)}`;
   const downloadUrl = confirmedDownload || (!isPremium && status === "authenticated" ? pdfUrl(solution.id) : "");
-  const signInForCheckout = () => signIn("google", { callbackUrl: window.location.href });
+  const signInForCheckout = () => signIn("google", { callbackUrl: `/checkout?solution_id=${solution.id}` });
   const paymentError = error || (gateway === "failed" && !downloadUrl ? "Payment gateway failed to load." : "");
   const canPay = status === "authenticated" && gateway === "ready";
   const actionDisabled = status === "loading" || paying || Boolean(paymentResponse)
     || (isPremium && status === "authenticated" && !canPay);
   let actionLabel = `Pay ${priceLabel} Securely`;
-  if (paymentResponse) actionLabel = error ? "Verification needs attention" : "Verifying payment…";
-  else if (paying) actionLabel = "Processing…";
+  if (paymentResponse) {
+    actionLabel = error ? "Verification needs attention" : paymentPending ? "Payment pending" : "Verifying payment…";
+  } else if (paying) actionLabel = "Processing…";
   else if (status === "loading") actionLabel = "Checking sign-in…";
   else if (status === "unauthenticated") actionLabel = "Sign in to continue";
   else if (!canPay) actionLabel = gateway === "failed" ? "Payment unavailable" : "Loading payment gateway…";
@@ -416,6 +420,11 @@ export default function CheckoutClient({ solution }) {
               <div role="alert" className="bg-red-50 border border-red-100 rounded-xl p-3">
                 <p className="text-red-600 text-xs font-medium text-center wrap-break-word">{paymentError}</p>
               </div>
+            )}
+            {paymentPending && (
+              <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
+                Payment pending. Keep this page open for the automatic PDF download.
+              </p>
             )}
             {confirmedDownload && (
               <p role="status" className="rounded-xl bg-green-50 p-3 text-sm text-green-800">

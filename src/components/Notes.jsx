@@ -71,6 +71,9 @@ function ActionButton({ sol }) {
     return (
       <Link
         href={`/checkout?solution_id=${sol.id}`}
+        onClick={() => {
+          if (sol?.id) window.sessionStorage.setItem("rtu_checkout_solution_id", String(sol.id));
+        }}
         className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[#e8861e] px-3 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-[#1b3d70] transition-all"
       >
         <FiLock size={14} />

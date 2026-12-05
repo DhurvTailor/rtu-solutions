@@ -37,6 +37,7 @@ export default function RouteLoadingProvider({ children }: { children: ReactNode
       const href = anchor.getAttribute("href");
       if (!href) return;
       if (href.startsWith("#")) return;
+      if (anchor.hasAttribute("download")) return;
       if (anchor.target === "_blank") return;
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // new-tab shortcuts
 
