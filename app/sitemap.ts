@@ -1,72 +1,29 @@
 
-
-// import { MetadataRoute } from "next";
-
-// function slugify(text: string) {
-//   if (!text) return "";
-//   return text
-//     .toLowerCase()
-//     .replace(/[^\w\s-]/g, "")
-//     .replace(/\s+/g, "-")
-//     .replace(/-{2,}/g, "-")
-//     .trim()
-//     .replace(/^-|-$/g, "");
-// }
-
-// export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-//   try {
-//     // API se solutions fetch karo — direct DB nahi
-//     const res = await fetch("https://www.rtu-solutions.me/api/solutions", {
-//       next: { revalidate: 3600 },
-//     });
-
-//     const solutions = await res.json();
-
-//     const solutionUrls = Array.isArray(solutions)
-//       ? solutions.map((sol: any) => ({
-//           url: `https://www.rtu-solutions.me/solutions/${sol.id}-${slugify(sol.title)}`,
-//           lastModified: sol.created_at ? new Date(sol.created_at) : new Date(),
-//           changeFrequency: "weekly" as const,
-//           priority: 0.8,
-//         }))
-//       : [];
-
-//     return [
-//       {
-//         url: "https://www.rtu-solutions.me",
-//         lastModified: new Date(),
-//         changeFrequency: "daily",
-//         priority: 1,
-//       },
-//       {
-//         url: "https://www.rtu-solutions.me/about",
-//         lastModified: new Date(),
-//         changeFrequency: "monthly",
-//         priority: 0.5,
-//       },
-//       ...solutionUrls,
-//     ];
-//   } catch {
-//     return [
-//       {
-//         url: "https://www.rtu-solutions.me",
-//         lastModified: new Date(),
-//         changeFrequency: "daily",
-//         priority: 1,
-//       },
-//     ];
-//   }
-// }
-
-
-
-
-import { MetadataRoute } from "next";
+import type { MetadataRoute } from "next";
 
 const BASE_URL = "https://www.rtu-solutions.me";
 
+// Always generate a fresh sitemap
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
+interface Solution {
+  id: number | string;
+  title: string;
+  updated_at?: string;
+  created_at?: string;
+}
+
+interface Blog {
+  title: string;
+  slug?: string;
+  updated_at?: string;
+  created_at?: string;
+}
+
 function slugify(text: string): string {
   if (!text) return "";
+
   return text
     .toLowerCase()
     .replace(/[^\w\s-]/g, "")
@@ -76,165 +33,157 @@ function slugify(text: string): string {
     .replace(/^-|-$/g, "");
 }
 
+// Return only valid modification dates
+function getLastModified(
+  updatedAt?: string,
+  createdAt?: string
+): Date | undefined {
+  for (const value of [updatedAt, createdAt]) {
+    if (!value) continue;
+
+    const date = new Date(value);
+
+    if (!Number.isNaN(date.getTime())) {
+      return date;
+    }
+  }
+
+  return undefined;
+}
+
+// Fetch fresh data without Next.js data caching
+async function fetchData<T>(endpoint: string): Promise<T[]> {
+  const response = await fetch(`${BASE_URL}${endpoint}`, {
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    throw new Error(
+      `Sitemap API error: ${endpoint} - ${response.status}`
+    );
+  }
+
+  const data = await response.json();
+
+  if (!Array.isArray(data)) {
+    throw new Error(
+      `Invalid sitemap API response: ${endpoint}`
+    );
+  }
+
+  return data as T[];
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  // ─── 1. Static pages — High priority ─────────────────────────────────────
+
+  // 1. Static pages
   const staticPages: MetadataRoute.Sitemap = [
     {
       url: `${BASE_URL}/`,
-      lastModified: new Date(),
       changeFrequency: "daily",
       priority: 1.0,
     },
     {
       url: `${BASE_URL}/rtu-solutions`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
+      changeFrequency: "daily",
       priority: 0.9,
     },
     {
       url: `${BASE_URL}/cgpa`,
-      lastModified: new Date(),
       changeFrequency: "monthly",
+      priority: 0.8,
+    },
+    {
+      url: `${BASE_URL}/blog`,
+      changeFrequency: "daily",
       priority: 0.8,
     },
   ];
 
-  // ─── 2. Blog ──────────────────────────────────────────────────────────────
-  let blogUrls: MetadataRoute.Sitemap = [];
-  try {
-    const blogRes = await fetch(`${BASE_URL}/api/blogs`, {
-      next: { revalidate: 3600 },
-    });
+  // 2. Fetch latest blogs and solutions
+  // Fail explicitly instead of serving an incomplete sitemap
+  const [blogs, solutions] = await Promise.all([
+    fetchData<Blog>("/api/blogs"),
+    fetchData<Solution>("/api/solutions"),
+  ]);
 
-    if (blogRes.ok) {
-      const blogs = await blogRes.json();
+  // 3. Blog pages
+  const blogUrls: MetadataRoute.Sitemap = blogs
+    .filter((blog) => blog.slug || blog.title)
+    .map((blog) => ({
+      url: `${BASE_URL}/blog/${blog.slug || slugify(blog.title)}`,
+      lastModified: getLastModified(
+        blog.updated_at,
+        blog.created_at
+      ),
+      changeFrequency: "weekly",
+      priority: 0.7,
+    }));
 
-      blogUrls = [
-        {
-          url: `${BASE_URL}/blog`,
-          lastModified: new Date(),
-          changeFrequency: "daily",
-          priority: 0.8,
-        },
-        ...(Array.isArray(blogs)
-          ? blogs.map((blog: any) => ({
-              url: `${BASE_URL}/blog/${blog.slug ?? slugify(blog.title)}`,
-              lastModified: blog.updated_at
-                ? new Date(blog.updated_at)
-                : blog.created_at
-                ? new Date(blog.created_at)
-                : new Date(),
-              changeFrequency: "weekly" as const,
-              priority: 0.7,
-            }))
-          : []),
-      ];
-    } else {
-      // Blog listing page at minimum
-      blogUrls = [
-        {
-          url: `${BASE_URL}/blog`,
-          lastModified: new Date(),
-          changeFrequency: "daily",
-          priority: 0.8,
-        },
-      ];
-    }
-  } catch {
-    blogUrls = [
-      {
-        url: `${BASE_URL}/blog`,
-        lastModified: new Date(),
-        changeFrequency: "daily",
-        priority: 0.8,
-      },
-    ];
-  }
+  // 4. Latest solution pages
+  const solutionUrls: MetadataRoute.Sitemap = solutions
+    .filter((sol) => sol.id != null && slugify(sol.title))
+    .map((sol) => ({
+      url: `${BASE_URL}/solutions/${sol.id}-${slugify(sol.title)}`,
+      lastModified: getLastModified(
+        sol.updated_at,
+        sol.created_at
+      ),
+      changeFrequency: "weekly",
+      priority: 0.85,
+    }));
 
-  // ─── 3. Solutions (products) ──────────────────────────────────────────────
-  let solutionUrls: MetadataRoute.Sitemap = [];
-  try {
-    const solRes = await fetch(`${BASE_URL}/api/solutions`, {
-      next: { revalidate: 3600 },
-    });
-
-    if (solRes.ok) {
-      const solutions = await solRes.json();
-
-      solutionUrls = Array.isArray(solutions)
-        ? solutions.map((sol: any) => ({
-            url: `${BASE_URL}/solutions/${sol.id}-${slugify(sol.title)}`,
-            lastModified: sol.updated_at
-              ? new Date(sol.updated_at)
-              : sol.created_at
-              ? new Date(sol.created_at)
-              : new Date(),
-            changeFrequency: "weekly" as const,
-            priority: 0.85, // Products deserve higher priority — ye revenue pages hain
-          }))
-        : [];
-    }
-  } catch {
-    // Solutions fetch fail — silently skip, static pages still return
-  }
-
-  // ─── 4. Utility / Tool pages ──────────────────────────────────────────────
+  // 5. Utility pages
   const utilityPages: MetadataRoute.Sitemap = [
     {
       url: `${BASE_URL}/faq`,
-      lastModified: new Date(),
       changeFrequency: "monthly",
       priority: 0.6,
     },
     {
       url: `${BASE_URL}/contact`,
-      lastModified: new Date(),
       changeFrequency: "monthly",
       priority: 0.6,
     },
     {
       url: `${BASE_URL}/advertisement`,
-      lastModified: new Date(),
       changeFrequency: "monthly",
       priority: 0.4,
     },
   ];
 
-  // ─── 5. Legal pages ───────────────────────────────────────────────────────
+  // 6. Legal pages
   const legalPages: MetadataRoute.Sitemap = [
     {
       url: `${BASE_URL}/privacy-policy`,
-      lastModified: new Date(),
       changeFrequency: "yearly",
       priority: 0.3,
     },
     {
       url: `${BASE_URL}/refund-policy`,
-      lastModified: new Date(),
       changeFrequency: "yearly",
       priority: 0.3,
     },
     {
       url: `${BASE_URL}/terms`,
-      lastModified: new Date(),
       changeFrequency: "yearly",
       priority: 0.3,
     },
   ];
 
-  // ─── EXCLUDED from sitemap (intentional) ─────────────────────────────────
-  // /checkout         → transactional, no SEO value, Google penalizes
-  // /profile          → authenticated pages, personal data
-  // /profile/student-info
-  // /profile/purchases
-  // /profile/history
-  // /api/*            → backend routes
-
-  return [
+  // 7. Combine all URLs
+  const allPages = [
     ...staticPages,
-    ...blogUrls,
     ...solutionUrls,
+    ...blogUrls,
     ...utilityPages,
     ...legalPages,
   ];
+
+  // 8. Remove duplicate URLs
+  return Array.from(
+    new Map(
+      allPages.map((page) => [page.url, page])
+    ).values()
+  );
 }
