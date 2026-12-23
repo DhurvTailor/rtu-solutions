@@ -1,6 +1,8 @@
 import { cache } from "react";
 import { getSolutionById, toPublicSolution } from "@/services/solutionService";
 import SolutionDetailClient from "./SolutionDetailClient";
+import SolutionResources from "./SolutionResources";
+import ExamPreparationTips from "@/src/components/ExamPreparationTips";
 
 function slugify(text) {
   if (!text) return "";
@@ -104,6 +106,9 @@ export default async function SolutionPage({ params }) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <SolutionDetailClient key={solution.id} solution={solution} />
+      <SolutionResources solution={solution} />
+
+<ExamPreparationTips />
     </>
   );
 }

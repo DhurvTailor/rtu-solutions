@@ -1,104 +1,69 @@
-// import { MetadataRoute } from "next";
 
-// export default function robots(): MetadataRoute.Robots {
-//   return {
-//     rules: {
-//       userAgent: "*",
-//       allow: "/",
-//       disallow: ["/admin", "/api/", "/checkout", "/profile"],
-//     },
-//     sitemap: "https://www.rtu-solutions.me/sitemap.xml",
-//   };
-// }
+import type { MetadataRoute } from "next";
 
-// import { MetadataRoute } from "next";
+const BASE_URL = "https://www.rtu-solutions.me";
 
-// export default function robots(): MetadataRoute.Robots {
-//   return {
-//     rules: [
-//       {
-//         userAgent: "Googlebot",
-//         allow: ["/"],
-//         disallow: ["/admin", "/checkout", "/profile", "/api/"],
-//       },
-//       {
-//         userAgent: "Googlebot-Image",
-//         allow: ["/", "/api/thumbnail"],
-//         disallow: ["/admin", "/checkout", "/profile"],
-//       },
-//       {
-//         userAgent: "Storebot-Google",
-//         allow: ["/", "/api/thumbnail", "/api/product-feed"],
-//         disallow: ["/admin", "/checkout", "/profile"],
-//       },
-//       {
-//         userAgent: "*",
-//         allow: ["/"],
-//         disallow: ["/admin", "/checkout", "/profile", "/api/"],
-//       },
-//     ],
-//     sitemap: "https://www.rtu-solutions.me/sitemap.xml",
-//   };
-// }
+// Pages and APIs that should not be crawled
+const blockedPaths = [
+  "/admin",
+  "/checkout",
+  "/profile",
+  "/api/",
+];
 
-
-
-
-import { MetadataRoute } from "next";
+// Public resources required for website rendering
+const publicResources = [
+  "/",
+  "/_next/static/",
+  "/_next/image",
+  "/api/thumbnail",
+  "/api/solutions$",
+  "/api/solutions?",
+  "/api/blogs$",
+  "/api/blogs?",
+];
 
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
+      // 1. Google Search
       {
         userAgent: "Googlebot",
-        allow: ["/"],
-        disallow: [
-          "/admin",
-          "/admin/",
-          "/checkout",
-          "/profile",
-          "/profile/",
-          "/api/",
-          "/_next/",
-        ],
+        allow: publicResources,
+        disallow: blockedPaths,
       },
+
+      // 2. Google Image Search
       {
         userAgent: "Googlebot-Image",
-        allow: ["/", "/api/thumbnail"],
-        disallow: [
-          "/admin",
-          "/admin/",
-          "/checkout",
-          "/profile",
-          "/profile/",
+        allow: [
+          "/",
+          "/_next/static/",
+          "/_next/image",
+          "/api/thumbnail",
         ],
+        disallow: blockedPaths,
       },
+
+      // 3. Google Shopping / Merchant Center
       {
         userAgent: "Storebot-Google",
-        allow: ["/", "/api/thumbnail", "/api/product-feed"],
-        disallow: [
-          "/admin",
-          "/admin/",
-          "/checkout",
-          "/profile",
-          "/profile/",
+        allow: [
+          ...publicResources,
+          "/api/product-feed",
         ],
+        disallow: blockedPaths,
       },
+
+      // 4. Other search engine crawlers
       {
         userAgent: "*",
-        allow: ["/"],
-        disallow: [
-          "/admin",
-          "/admin/",
-          "/checkout",
-          "/profile",
-          "/profile/",
-          "/api/",
-          "/_next/",
-        ],
+        allow: publicResources,
+        disallow: blockedPaths,
       },
     ],
-    sitemap: "https://www.rtu-solutions.me/sitemap.xml",
-    host: "https://www.rtu-solutions.me",
+
+    sitemap: `${BASE_URL}/sitemap.xml`,
+    host: BASE_URL,
   };
 }
